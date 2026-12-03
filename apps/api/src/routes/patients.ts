@@ -1,4 +1,4 @@
-﻿import { Router } from "express";
+import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { authenticate, allowRoles, AuthRequest } from "../middleware/auth";
@@ -59,7 +59,7 @@ router.get("/:id", async (req: AuthRequest, res) => {
       return res.status(401).json({ error: "Authentication required" });
     }
 
-    if (!["PATIENT", "ADMIN", "RECEPTIONIST", "CLINICIAN"].includes(role)) {
+    if (!["PATIENT", "ADMIN", "RECEPTIONIST", "CLINICIAN", "NURSE"].includes(role)) {
       return res.status(403).json({ error: "Access denied" });
     }
 
@@ -89,6 +89,30 @@ router.get("/:id", async (req: AuthRequest, res) => {
       return res.status(403).json({ error: "Access denied" });
     }
 
+    // Nurses can access only explicitly assigned patients.
+    if (role === "NURSE") {
+      const assignment = await prisma.nurseAssignment.findUnique({
+        where: {
+          nurseUserId_patientId: { nurseUserId: userId, patientId },
+        },
+        select: { id: true },
+      });
+
+      if (!assignment) {
+        return res.status(403).json({ error: "Patient is not assigned to this nurse" });
+      }
+
+      await writeAudit(userId, "NURSE_VIEW_ASSIGNED_PATIENT", "Patient", patientId, undefined, req.ip);
+
+      return res.json({
+        id: patient.id,
+        medicalRecordNo: patient.medicalRecordNo,
+        fullName: patient.user?.fullName ?? null,
+        dateOfBirth: patient.dateOfBirth,
+        gender: patient.gender,
+        phone: patient.phone,
+      });
+    }
     // Clinicians must have an appointment relationship with this patient.
     if (role === "CLINICIAN") {
       const provider = await prisma.provider.findFirst({

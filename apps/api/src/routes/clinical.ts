@@ -45,6 +45,13 @@ async function canAccessPatient(
 ) {
   if (role === "ADMIN" || role === "RECEPTIONIST") return true;
 
+  if (role === "NURSE") {
+    const assignment = await prisma.nurseAssignment.findUnique({
+      where: { nurseUserId_patientId: { nurseUserId: userId, patientId } },
+      select: { id: true },
+    });
+    return !!assignment;
+  }
   if (role === "PATIENT") {
     const patient = await prisma.patient.findFirst({
       where: { id: patientId, userId },
@@ -85,15 +92,20 @@ router.get("/encounters", async (req: AuthRequest, res) => {
 
     let where: any = {};
 
-    if (role === "PATIENT") {
+    if (role === "NURSE") {
+      const assignments = await prisma.nurseAssignment.findMany({
+        where: { nurseUserId: userId },
+        select: { patientId: true },
+      });
+      where = { patientId: { in: assignments.map((item) => item.patientId) } };
+    } else if (role === "PATIENT") {
       where = { patient: { userId } };
     } else if (role === "CLINICIAN") {
       where = { provider: { userId } };
     } else if (!["ADMIN", "RECEPTIONIST"].includes(role)) {
       return res.status(403).json({ error: "Access denied" });
     }
-
-    const encounters = await prisma.encounter.findMany({
+const encounters = await prisma.encounter.findMany({
       where,
       include: {
         patient: {
@@ -421,8 +433,7 @@ router.get("/prescriptions", async (req: AuthRequest, res) => {
     } else if (!["ADMIN", "RECEPTIONIST"].includes(role)) {
       return res.status(403).json({ error: "Access denied" });
     }
-
-    const records = await prisma.medicationOrder.findMany({
+const records = await prisma.medicationOrder.findMany({
       where,
       include: {
         patient: {
@@ -536,15 +547,20 @@ router.get("/labs", async (req: AuthRequest, res) => {
 
     let where: any = {};
 
-    if (role === "PATIENT") {
+    if (role === "NURSE") {
+      const assignments = await prisma.nurseAssignment.findMany({
+        where: { nurseUserId: userId },
+        select: { patientId: true },
+      });
+      where = { patientId: { in: assignments.map((item) => item.patientId) } };
+    } else if (role === "PATIENT") {
       where = { patient: { userId } };
     } else if (role === "CLINICIAN") {
       where = { provider: { userId } };
     } else if (!["ADMIN", "RECEPTIONIST", "LAB_TECHNICIAN"].includes(role)) {
       return res.status(403).json({ error: "Access denied" });
     }
-
-    const orders = await prisma.labOrder.findMany({
+const orders = await prisma.labOrder.findMany({
       where,
       include: {
         results: true,

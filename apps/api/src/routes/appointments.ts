@@ -1,4 +1,4 @@
-﻿import { Router } from "express";
+import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { authenticate, allowRoles, AuthRequest } from "../middleware/auth";
@@ -27,6 +27,12 @@ router.get("/", async (req: AuthRequest, res) => {
       where = { patient: { userId } };
     } else if (role === "CLINICIAN") {
       where = { provider: { userId } };
+    } else if (role === "NURSE") {
+      const assignments = await prisma.nurseAssignment.findMany({
+        where: { nurseUserId: userId },
+        select: { patientId: true },
+      });
+      where = { patientId: { in: assignments.map((item) => item.patientId) } };
     } else if (!["ADMIN", "RECEPTIONIST"].includes(role)) {
       return res.status(403).json({ error: "Access denied" });
     }

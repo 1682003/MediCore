@@ -26,6 +26,10 @@ async function main() {
       email: "patient@medicore.local",
       fullName: "Demo Patient",
       role: "PATIENT" as const,
+    },    {
+      email: "nurse@medicore.local",
+      fullName: "Demo Nurse",
+      role: "NURSE" as const,
     },
   ];
 
@@ -90,6 +94,30 @@ async function main() {
     },
   });
 
+  const nurse = await prisma.user.findUniqueOrThrow({
+    where: { email: "nurse@medicore.local" },
+  });
+  const demoPatient = await prisma.patient.findUniqueOrThrow({
+    where: { medicalRecordNo: "MRN-DEMO-001" },
+  });
+  const admin = await prisma.user.findUniqueOrThrow({
+    where: { email: "admin@medicore.local" },
+  });
+
+  await prisma.nurseAssignment.upsert({
+    where: {
+      nurseUserId_patientId: {
+        nurseUserId: nurse.id,
+        patientId: demoPatient.id,
+      },
+    },
+    update: {},
+    create: {
+      nurseUserId: nurse.id,
+      patientId: demoPatient.id,
+      assignedByUserId: admin.id,
+    },
+  });
   console.log("Synthetic MediCore demo accounts created.");
 }
 

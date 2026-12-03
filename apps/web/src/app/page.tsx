@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useState } from "react";
 
@@ -14,6 +14,7 @@ type User = {
 type Patient = {
   id: string;
   medicalRecordNo: string;
+  fullName?: string;
   dateOfBirth: string;
   gender?: string;
   phone?: string;
@@ -108,7 +109,7 @@ export default function Home() {
     setLoading(true);
 
     const results = await Promise.allSettled([
-      api("/patients"),
+      api(user?.role === "NURSE" ? "/nurse/assignments" : "/patients"),
       api("/appointments"),
       api("/providers"),
     ]);
@@ -257,6 +258,7 @@ export default function Home() {
 
   const role = user?.role || "";
   const canManagePatients = ["ADMIN", "RECEPTIONIST"].includes(role);
+  const isNurse = role === "NURSE";
   const canBook = ["ADMIN", "RECEPTIONIST", "PATIENT"].includes(role);
   const visiblePatients = patients.filter((p) =>
     `${p.user?.fullName || ""} ${p.medicalRecordNo} ${p.phone || ""}`
@@ -266,6 +268,7 @@ export default function Home() {
   const nav = [
     "Dashboard",
     ...(canManagePatients ? ["Patients", "Add Patient"] : []),
+    ...(isNurse ? ["My Patients"] : []),
     "Appointments",
     ...(canBook ? ["Book Appointment"] : []),
     "Providers",
@@ -294,7 +297,7 @@ export default function Home() {
             </button>
           </form>
 
-          <p className="login-foot">MediCore · Secure clinical workspace</p>
+          <p className="login-foot">MediCore - Secure clinical workspace</p>
         </section>
       </main>
     );
@@ -318,13 +321,14 @@ export default function Home() {
               onClick={() => { setPage(item); setNotice(null); }}
             >
               <span>{{
-                Dashboard: "▦",
-                Patients: "♡",
+                Dashboard: "-",
+                Patients: "-",
+                "My Patients": "-",
                 "Add Patient": "+",
-                Appointments: "▣",
+                Appointments: "-",
                 "Book Appointment": "+",
-                Providers: "♙",
-              }[item] || "•"}</span>
+                Providers: "-",
+              }[item] || "-"}</span>
               {item}
             </button>
           ))}
@@ -336,7 +340,7 @@ export default function Home() {
             <strong>{user.name}</strong>
             <small>{role.replace("_", " ")}</small>
           </div>
-          <button className="logout" onClick={logout} title="Sign out">↗</button>
+          <button className="logout" onClick={logout} title="Sign out">-</button>
         </div>
       </aside>
 
@@ -348,7 +352,7 @@ export default function Home() {
           </div>
           <div className="top-actions">
             <span className="status"><i /> API workspace</span>
-            <button className="icon-button" onClick={loadData}>↻</button>
+            <button className="icon-button" onClick={loadData}>-</button>
           </div>
         </header>
 
@@ -356,7 +360,7 @@ export default function Home() {
           {notice && (
             <div className={notice.error ? "alert error" : "alert"}>
               {notice.text}
-              <button onClick={() => setNotice(null)}>×</button>
+              <button onClick={() => setNotice(null)}>-</button>
             </div>
           )}
 
@@ -374,27 +378,27 @@ export default function Home() {
               </div>
 
               <div className="stats-grid">
-                <Stat label="Total patients" value={patients.length} icon="♡" />
-                <Stat label="Appointments" value={appointments.length} icon="▣" />
-                <Stat label="Available providers" value={providers.length} icon="♙" />
-                <Stat label="Confirmed" value={appointments.filter((a) => a.status === "CONFIRMED").length} icon="✓" />
+                <Stat label="Total patients" value={patients.length} icon="-" />
+                <Stat label="Appointments" value={appointments.length} icon="-" />
+                <Stat label="Available providers" value={providers.length} icon="-" />
+                <Stat label="Confirmed" value={appointments.filter((a) => a.status === "CONFIRMED").length} icon="-" />
               </div>
 
               <section className="panel">
                 <div className="panel-heading">
                   <div><h3>Recent appointments</h3><p>Latest records available to your account</p></div>
-                  <button className="text-button" onClick={() => setPage("Appointments")}>View all →</button>
+                  <button className="text-button" onClick={() => setPage("Appointments")}>View all -</button>
                 </div>
                 <AppointmentTable rows={appointments.slice(0, 5)} onCancel={cancelAppointment} role={role} />
               </section>
             </>
           )}
 
-          {page === "Patients" && (
+          {(page === "Patients" || page === "My Patients") && (
             <section className="panel">
               <div className="panel-heading">
-                <div><h3>Patient directory</h3><p>Administrative patient records</p></div>
-                <button className="primary" onClick={() => setPage("Add Patient")}>+ Add patient</button>
+                <div><h3>{isNurse ? "My Assigned Patients" : "Patient directory"}</h3><p>{isNurse ? "Patients assigned to your nursing account" : "Administrative patient records"}</p></div>
+                {canManagePatients && <button className="primary" onClick={() => setPage("Add Patient")}>+ Add patient</button>}
               </div>
               <input className="search" placeholder="Search patient, MRN or phone..." value={search} onChange={(e) => setSearch(e.target.value)} />
               <div className="table-wrap">
@@ -403,11 +407,11 @@ export default function Home() {
                   <tbody>
                     {visiblePatients.map((p) => (
                       <tr key={p.id}>
-                        <td><strong>{p.user?.fullName || "Patient"}</strong></td>
+                        <td><strong>{p.fullName || p.user?.fullName || "Patient"}</strong></td>
                         <td>{p.medicalRecordNo}</td>
                         <td>{new Date(p.dateOfBirth).toLocaleDateString()}</td>
-                        <td>{p.gender || "—"}</td>
-                        <td>{p.phone || "—"}</td>
+                        <td>{p.gender || "-"}</td>
+                        <td>{p.phone || "-"}</td>
                       </tr>
                     ))}
                     {!visiblePatients.length && <tr><td colSpan={5} className="empty">No patient records available.</td></tr>}
@@ -449,13 +453,13 @@ export default function Home() {
                 <Field label="Patient">
                   <select required value={appointmentForm.patientId} onChange={(e) => setAppointmentForm({ ...appointmentForm, patientId: e.target.value })}>
                     <option value="">Select patient</option>
-                    {patients.map((p) => <option key={p.id} value={p.id}>{p.user?.fullName || p.medicalRecordNo} — {p.medicalRecordNo}</option>)}
+                    {patients.map((p) => <option key={p.id} value={p.id}>{p.fullName || p.user?.fullName || p.medicalRecordNo} - {p.medicalRecordNo}</option>)}
                   </select>
                 </Field>
                 <Field label="Provider">
                   <select required value={appointmentForm.providerId} onChange={(e) => setAppointmentForm({ ...appointmentForm, providerId: e.target.value })}>
                     <option value="">Select provider</option>
-                    {providers.map((p) => <option key={p.id} value={p.id}>{p.user?.fullName || "Provider"} — {p.specialization || "General"}</option>)}
+                    {providers.map((p) => <option key={p.id} value={p.id}>{p.user?.fullName || "Provider"} - {p.specialization || "General"}</option>)}
                   </select>
                 </Field>
                 <Field label="Start date and time"><input type="datetime-local" required value={appointmentForm.startAt} onChange={(e) => setAppointmentForm({ ...appointmentForm, startAt: e.target.value })} /></Field>
@@ -486,7 +490,7 @@ export default function Home() {
           )}
         </div>
 
-        <footer className="footer">MediCore · Healthcare workflow platform · Synthetic demo environment</footer>
+        <footer className="footer">MediCore - Healthcare workflow platform - Synthetic demo environment</footer>
       </section>
     </main>
   );
@@ -522,7 +526,7 @@ function AppointmentTable({
               <td><span className={`badge ${a.status.toLowerCase()}`}>{a.status.replace("_", " ")}</span></td>
               <td>{!["CANCELLED", "COMPLETED", "NO_SHOW"].includes(a.status) && ["ADMIN", "RECEPTIONIST", "CLINICIAN", "PATIENT"].includes(role)
                 ? <button className="cancel-button" onClick={() => onCancel(a.id)}>Cancel</button>
-                : "—"}</td>
+                : "-"}</td>
             </tr>
           ))}
           {!rows.length && <tr><td colSpan={5} className="empty">No appointments found.</td></tr>}

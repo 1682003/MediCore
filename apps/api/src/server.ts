@@ -1,4 +1,4 @@
-﻿import dotenv from "dotenv";
+import dotenv from "dotenv";
 import path from "path";
 dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 import express from "express";
@@ -7,6 +7,7 @@ import helmet from "helmet";
 import morgan from "morgan";
 import authRoutes from "./routes/auth";
 import patientRoutes from "./routes/patients";
+import nurseRoutes from "./routes/nurses";
 import appointmentRoutes from "./routes/appointments";
 import providerRoutes from "./routes/providers";
 import { prisma } from "./lib/prisma";
@@ -52,6 +53,7 @@ app.get("/api/v1", (_req, res) => {
 
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/patients", patientRoutes);
+app.use("/api/v1/nurse", nurseRoutes);
 app.use("/api/v1/appointments", appointmentRoutes);
 app.use("/api/v1/providers", providerRoutes);
 app.use("/api/v1", clinicalRoutes);
