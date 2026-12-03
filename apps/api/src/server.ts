@@ -1,4 +1,4 @@
-import dotenv from "dotenv";
+﻿import dotenv from "dotenv";
 import path from "path";
 dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 import express from "express";
@@ -8,6 +8,7 @@ import morgan from "morgan";
 import authRoutes from "./routes/auth";
 import patientRoutes from "./routes/patients";
 import appointmentRoutes from "./routes/appointments";
+import providerRoutes from "./routes/providers";
 import { prisma } from "./lib/prisma";
 
 const app = express();
@@ -50,6 +51,7 @@ app.get("/api/v1", (_req, res) => {
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/patients", patientRoutes);
 app.use("/api/v1/appointments", appointmentRoutes);
+app.use("/api/v1/providers", providerRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ error: "Route not found" });
