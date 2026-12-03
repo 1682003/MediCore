@@ -1,0 +1,59 @@
+﻿name: MediCore CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  backend:
+    name: Backend build and tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/api/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: apps/api
+        run: npm ci
+
+      - name: Generate Prisma client
+        working-directory: apps/api
+        run: npx prisma generate
+
+      - name: Build backend
+        working-directory: apps/api
+        run: npm run build
+
+      - name: Backend tests
+        working-directory: apps/api
+        run: npm test
+
+  analytics:
+    name: Analytics tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install analytics dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r services/analytics/requirements.txt
+
+      - name: Run analytics tests
+        working-directory: services/analytics
+        env:
+          PYTHONPATH: .
+        run: python -m pytest tests -v
