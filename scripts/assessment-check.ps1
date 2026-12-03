@@ -3,6 +3,24 @@
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
+# Load DATABASE_URL from the repository root .env for Prisma CLI.
+$rootEnv = Join-Path $root ".env"
+
+if (!(Test-Path $rootEnv)) {
+    throw "Root .env file not found."
+}
+
+foreach ($line in Get-Content $rootEnv) {
+    if ($line -match '^\s*DATABASE_URL=(.*)$') {
+        $env:DATABASE_URL = $matches[1].Trim().Trim('"').Trim("'")
+        break
+    }
+}
+
+if (!$env:DATABASE_URL) {
+    throw "DATABASE_URL is missing from root .env."
+}
+
 $results = [System.Collections.Generic.List[object]]::new()
 
 function Record-Result {
@@ -126,3 +144,4 @@ if ($failed -gt 0) {
 }
 
 Write-Host "ALL VALIDATION CHECKS PASSED" -ForegroundColor Green
+
