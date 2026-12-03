@@ -11,6 +11,7 @@ import appointmentRoutes from "./routes/appointments";
 import providerRoutes from "./routes/providers";
 import { prisma } from "./lib/prisma";
 import clinicalRoutes from "./routes/clinical";
+import extensionRoutes from "./routes/extensions";
 
 const app = express();
 
@@ -54,6 +55,7 @@ app.use("/api/v1/patients", patientRoutes);
 app.use("/api/v1/appointments", appointmentRoutes);
 app.use("/api/v1/providers", providerRoutes);
 app.use("/api/v1", clinicalRoutes);
+app.use("/api/v1", extensionRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ error: "Route not found" });
